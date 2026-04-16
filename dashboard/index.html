@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laxmint — Gold Supply Chain Dashboard</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --surface: #0f1318;
+      --surface2: #141920;
+      --border: #1c2330;
+      --gold: #f59e0b;
+      --gold2: #d97706;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+      --green: #22c55e;
+      --red: #ef4444;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --mono: 'JetBrains Mono', 'Fira Code', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .logo-row { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--gold), var(--gold2));
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 18px; color: #000;
+    }
+    header h1 { font-size: 18px; font-weight: 700; }
+    header p  { font-size: 11px; color: var(--muted); }
+    .live-badge {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; color: var(--green);
+    }
+    .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-bottom: 28px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 28px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 28px; }
+    .full   { margin-bottom: 28px; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    }
+    .card-gold   { border-top: 2px solid var(--gold); }
+    .card-blue   { border-top: 2px solid var(--blue); }
+    .card-green  { border-top: 2px solid var(--green); }
+    .card-purple { border-top: 2px solid var(--purple); }
+
+    .kpi-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 6px; }
+    .kpi-value { font-size: 28px; font-weight: 700; font-family: var(--mono); }
+    .kpi-sub   { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: var(--mono); }
+
+    .section-label {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em;
+      color: var(--muted); margin-bottom: 12px; display: flex; align-items: center; gap: 10px;
+    }
+    .section-label hr { flex: 1; border: none; border-top: 1px solid var(--border); }
+
+    /* Supply chain flow diagram */
+    .flow {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 0; padding: 24px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      overflow-x: auto;
+    }
+    .flow-step {
+      flex: 1; min-width: 140px; text-align: center; position: relative; padding: 0 8px;
+    }
+    .flow-step:not(:last-child)::after {
+      content: "→";
+      position: absolute; right: -10px; top: 32px;
+      font-size: 20px; color: var(--muted);
+    }
+    .flow-icon {
+      width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px; border: 2px solid var(--border);
+      background: var(--surface2);
+    }
+    .flow-step.active .flow-icon { border-color: var(--gold); background: rgba(245,158,11,.1); }
+    .flow-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .flow-sub   { font-size: 11px; color: var(--muted); }
+    .flow-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 20px;
+      font-size: 10px; font-weight: 600; margin-top: 6px;
+    }
+    .badge-gold     { background: rgba(245,158,11,.15); color: var(--gold); border: 1px solid rgba(245,158,11,.3); }
+    .badge-green    { background: rgba(34,197,94,.12);  color: var(--green); border: 1px solid rgba(34,197,94,.3); }
+    .badge-blue     { background: rgba(59,130,246,.12); color: var(--blue); border: 1px solid rgba(59,130,246,.3); }
+    .badge-purple   { background: rgba(139,92,246,.12); color: var(--purple); border: 1px solid rgba(139,92,246,.3); }
+    .badge-muted    { background: rgba(100,116,139,.1); color: var(--muted); border: 1px solid rgba(100,116,139,.3); }
+
+    /* Price bar */
+    .price-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 1px; background: var(--border); border-radius: 12px; overflow: hidden;
+      margin-bottom: 28px;
+    }
+    .price-cell {
+      background: var(--surface); padding: 16px 20px;
+    }
+    .price-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 4px; }
+    .price-value { font-size: 20px; font-weight: 700; font-family: var(--mono); }
+    .price-sub   { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+      color: var(--muted); padding: 10px 14px; text-align: left;
+      border-bottom: 1px solid var(--border); background: var(--surface);
+    }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background .15s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--surface2); }
+    tbody td { padding: 10px 14px; font-family: var(--mono); font-size: 12px; }
+    .status-pending   { color: var(--gold); }
+    .status-completed { color: var(--green); }
+    .hash { color: var(--blue); font-size: 11px; }
+
+    @media(max-width:900px) {
+      .grid-4 { grid-template-columns: repeat(2,1fr); }
+      .grid-3 { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .price-bar { grid-template-columns: 1fr 1fr; }
+    }
+    footer { text-align: center; padding: 24px; color: var(--muted); font-size: 11px; border-top: 1px solid var(--border); }
+    a { color: var(--blue); text-decoration: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-row">
+    <div class="logo">⚜</div>
+    <div>
+      <h1>Laxmint</h1>
+      <p>Gold Supply Chain · Vector Testnet · Apex Fusion Foundation</p>
+    </div>
+  </div>
+  <div class="live-badge">
+    <div class="pulse"></div>
+    <span id="liveStatus">Loading…</span>
+    &nbsp;·&nbsp;
+    <span id="countdown" style="color:var(--muted)">–</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- Price bar -->
+  <div class="price-bar" id="priceBar">
+    <div class="price-cell">
+      <div class="price-label">Gold Spot (LBMA)</div>
+      <div class="price-value" id="goldSpot">—</div>
+      <div class="price-sub" id="spotSub">per troy oz</div>
+    </div>
+    <div class="price-cell">
+      <div class="price-label">Per Gram</div>
+      <div class="price-value" id="goldGram">—</div>
+      <div class="price-sub">LAXGOLD = 100% spot</div>
+    </div>
+    <div class="price-cell">
+      <div class="price-label">LAXRES Value</div>
+      <div class="price-value" id="laxresVal">—</div>
+      <div class="price-sub">65% of spot · in-ground reserve</div>
+    </div>
+    <div class="price-cell">
+      <div class="price-label">Miner Spread</div>
+      <div class="price-value" id="minerSpread">—</div>
+      <div class="price-sub">35% · covers mining + refining costs</div>
+    </div>
+  </div>
+
+  <!-- KPI row -->
+  <div class="grid-4">
+    <div class="card card-gold">
+      <div class="kpi-label">LAXRES Circulating</div>
+      <div class="kpi-value" id="laxresCirc">—</div>
+      <div class="kpi-sub">grams of in-ground reserve</div>
+    </div>
+    <div class="card card-green">
+      <div class="kpi-label">LAXGOLD Minted</div>
+      <div class="kpi-value" id="laxgoldTotal">—</div>
+      <div class="kpi-sub">grams of verified physical gold</div>
+    </div>
+    <div class="card card-blue">
+      <div class="kpi-label">Active Mines</div>
+      <div class="kpi-value" id="mineCount">—</div>
+      <div class="kpi-sub">registered mining operations</div>
+    </div>
+    <div class="card card-purple">
+      <div class="kpi-label">Verified Claims</div>
+      <div class="kpi-value" id="claimCount">—</div>
+      <div class="kpi-sub">completed conversions</div>
+    </div>
+  </div>
+
+  <!-- Supply chain flow -->
+  <div class="section-label"><span>Supply Chain Flow</span><hr/></div>
+  <div class="full">
+    <div class="flow">
+      <div class="flow-step active">
+        <div class="flow-icon">⛏️</div>
+        <div class="flow-title">Mine</div>
+        <div class="flow-sub">Gold extracted<br>from ground</div>
+        <div class="flow-badge badge-muted">In-ground Reserve</div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon">🏦</div>
+        <div class="flow-title">Allocate</div>
+        <div class="flow-sub">Admin mints<br>LAXRES tokens</div>
+        <div class="flow-badge badge-gold">LAXRES (65% spot)</div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon">📋</div>
+        <div class="flow-title">Claim</div>
+        <div class="flow-sub">Miner submits<br>production proof</div>
+        <div class="flow-badge badge-blue">Assay + Custody docs</div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon">🔬</div>
+        <div class="flow-title">Verify</div>
+        <div class="flow-sub">Third-party<br>verifier signs</div>
+        <div class="flow-badge badge-purple">2-of-2 signature</div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon">🥇</div>
+        <div class="flow-title">LAXGOLD</div>
+        <div class="flow-sub">Physical gold<br>token issued</div>
+        <div class="flow-badge badge-green">LAXGOLD (100% spot)</div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon">👤</div>
+        <div class="flow-title">Holder</div>
+        <div class="flow-sub">Gold-backed<br>store of value</div>
+        <div class="flow-badge badge-green">Transferable</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Token economics explainer -->
+  <div class="section-label"><span>Token Economics</span><hr/></div>
+  <div class="grid-2">
+    <div class="card card-gold">
+      <div class="kpi-label">LAXRES — Reserve Token</div>
+      <div style="margin-top:12px; font-size:13px; line-height:1.7; color:var(--text);">
+        <p>Represents <strong>in-ground gold reserves</strong> allocated to a mining team.</p>
+        <p style="margin-top:8px">Valued at <strong>65% of LBMA spot price</strong> per gram. The 35% discount reflects the capital cost and risk of actually extracting, processing and refining the gold.</p>
+        <p style="margin-top:8px">LAXRES is a <strong>store of value</strong> — holders know the reserve exists, documented on-chain with geological survey hashes.</p>
+        <p style="margin-top:8px;color:var(--gold)">Minting requires: Admin signature only.</p>
+      </div>
+    </div>
+    <div class="card card-green">
+      <div class="kpi-label">LAXGOLD — Physical Gold Token</div>
+      <div style="margin-top:12px; font-size:13px; line-height:1.7; color:var(--text);">
+        <p>Represents <strong>verified, refined, physical gold</strong>. 1 token = 1 gram.</p>
+        <p style="margin-top:8px">Valued at <strong>100% of LBMA spot price</strong> per gram. The token is only minted after a third-party assayer physically verifies the gold and signs the transaction.</p>
+        <p style="margin-top:8px">Every LAXGOLD token has an on-chain audit trail linking it to a specific mine, claim, assay certificate, and verifier signature.</p>
+        <p style="margin-top:8px;color:var(--green)">Minting requires: Admin + Verifier (2-of-2 multisig).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Claims table -->
+  <div class="section-label"><span>Production Claims</span><hr/></div>
+  <div class="full table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Claim ID</th>
+          <th>Mine</th>
+          <th style="text-align:right">LAXRES Burned</th>
+          <th style="text-align:right">LAXGOLD Minted</th>
+          <th>Status</th>
+          <th>Submitted</th>
+          <th>Conversion Tx</th>
+        </tr>
+      </thead>
+      <tbody id="claimsBody">
+        <tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Mines table -->
+  <div class="section-label"><span>Registered Mines</span><hr/></div>
+  <div class="full table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Mine ID</th>
+          <th>Name</th>
+          <th>Location</th>
+          <th style="text-align:right">Reserve (grams)</th>
+          <th>Survey Hash</th>
+          <th>Registered</th>
+        </tr>
+      </thead>
+      <tbody id="minesBody">
+        <tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Verifiers table -->
+  <div class="section-label"><span>Registered Verifiers</span><hr/></div>
+  <div class="full table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Verifier ID</th>
+          <th>Name</th>
+          <th>PKH</th>
+          <th>Credential Hash</th>
+          <th>Registered</th>
+        </tr>
+      </thead>
+      <tbody id="verifiersBody">
+        <tr><td colspan="5" style="text-align:center;padding:24px;color:var(--muted)">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</main>
+
+<footer>
+  Laxmint · Gold Supply Chain on Vector Testnet ·
+  Apex Fusion Foundation ·
+  Data from <a href="https://koios.vector.testnet.apexfusion.org/api/v1" target="_blank">Koios API</a> +
+  <a href="https://api.metals.live/v1/spot/gold" target="_blank">Metals.live</a> ·
+  Auto-refreshes every 60s
+</footer>
+
+<script>
+// ── Config — fill these in after running 01_setup.py ───────────────────────
+// These are populated by copying values from config/laxmint_config.json
+const CONFIG = {
+  laxres_policy_id:  null,   // e.g. "aabbcc..."
+  laxgold_policy_id: null,   // e.g. "ddeeff..."
+  // Demo data shown when config not yet set up
+};
+
+const KOIOS = 'https://koios.vector.testnet.apexfusion.org/api/v1';
+const TROY_OZ_TO_GRAM = 31.1035;
+
+function fmt(n, d=2) { return Number(n).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d}); }
+function fmtUSD(cents) { return `$${fmt(cents/100, 2)}`; }
+function shortHash(h) { return h ? h.slice(0,12)+'…'+h.slice(-6) : '—'; }
+
+// ── Fetch gold price from metals.live ────────────────────────────────────
+async function fetchGoldPrice() {
+  try {
+    const r = await fetch('https://api.metals.live/v1/spot/gold');
+    const d = await r.json();
+    const pricePerOz = Array.isArray(d) ? parseFloat(d[0].gold || d[0].price) : parseFloat(d.gold || d.price);
+    if (pricePerOz > 100) {
+      const perGram = pricePerOz / TROY_OZ_TO_GRAM;
+      return { oz: pricePerOz, gram: perGram };
+    }
+  } catch(e) {}
+  return null;
+}
+
+// ── Fetch on-chain metadata for Laxmint events ───────────────────────────
+async function fetchChainData() {
+  // Fetch metadata label 2001 (mine registrations)
+  const mines = {};
+  const verifiers = {};
+  const claims_chain = {};
+
+  try {
+    // Get transactions with metadata via Koios tx_metadata endpoint
+    // Labels 2001 (mines), 2002 (verifiers), 2004 (claims), 2005 (laxgold)
+    for (const label of [2001, 2002, 2004, 2005]) {
+      const r = await fetch(`${KOIOS}/tx_metadata?_tx_hashes`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({_keys: [String(label)]})
+      });
+      if (!r.ok) continue;
+      const txs = await r.json();
+      for (const tx of txs) {
+        const meta = tx.metadata;
+        if (!meta) continue;
+        const d = meta[String(label)] || meta[label];
+        if (!d) continue;
+        if (label === 2001 && d.mine_id) mines[d.mine_id] = d;
+        if (label === 2002 && d.verifier_id) verifiers[d.verifier_id] = d;
+        if (label === 2004 && d.claim_id) claims_chain[d.claim_id] = {...d, status: 'pending', claim_tx: tx.tx_hash};
+        if (label === 2005 && d.claim_id) {
+          if (claims_chain[d.claim_id]) {
+            claims_chain[d.claim_id].status = 'completed';
+            claims_chain[d.claim_id].conversion_tx = tx.tx_hash;
+          } else {
+            claims_chain[d.claim_id] = {...d, status: 'completed', conversion_tx: tx.tx_hash};
+          }
+        }
+      }
+    }
+  } catch(e) {
+    console.warn('Chain data fetch error:', e);
+  }
+  return { mines, verifiers, claims: claims_chain };
+}
+
+function set(id, v) { const el = document.getElementById(id); if(el) el.textContent = v; }
+function setHTML(id, h) { const el = document.getElementById(id); if(el) el.innerHTML = h; }
+
+async function refresh() {
+  set('liveStatus', 'Updating…');
+
+  // Fetch gold price
+  const price = await fetchGoldPrice();
+  if (price) {
+    const perGram = price.gram;
+    const laxresVal = perGram * 0.65;
+    const spread   = perGram * 0.35;
+    set('goldSpot',    `$${fmt(price.oz)}`);
+    set('goldGram',    `$${fmt(perGram, 4)}`);
+    set('laxresVal',   `$${fmt(laxresVal, 4)}`);
+    set('minerSpread', `$${fmt(spread, 4)}`);
+  } else {
+    set('goldSpot',    'API unavailable');
+    set('goldGram',    '—');
+    set('laxresVal',   '—');
+    set('minerSpread', '—');
+  }
+
+  // Fetch on-chain data
+  const { mines, verifiers, claims } = await fetchChainData();
+
+  // KPIs
+  const completedClaims = Object.values(claims).filter(c => c.status === 'completed');
+  const pendingClaims   = Object.values(claims).filter(c => c.status === 'pending');
+  const laxgoldTotal = completedClaims.reduce((s, c) => s + (c.laxgold_minted || c.laxres_amount || 0), 0);
+  const laxresBurned = completedClaims.reduce((s, c) => s + (c.laxres_burned || c.laxres_amount || 0), 0);
+
+  set('mineCount',    Object.keys(mines).length || '—');
+  set('claimCount',   completedClaims.length || '—');
+  set('laxgoldTotal', laxgoldTotal ? laxgoldTotal.toLocaleString() : '—');
+  set('laxresCirc',   '—');  // Would need token asset query
+
+  // Claims table
+  const allClaims = Object.entries(claims).sort((a,b) => (b[1].submitted_at_utc||'').localeCompare(a[1].submitted_at_utc||''));
+  if (allClaims.length === 0) {
+    setHTML('claimsBody', '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">No claims yet — run 06_submit_claim.py</td></tr>');
+  } else {
+    setHTML('claimsBody', allClaims.map(([cid, c]) => `
+      <tr>
+        <td>${cid}</td>
+        <td>${c.mine_id || '—'}</td>
+        <td style="text-align:right">${(c.laxres_amount||c.laxres_burned||0).toLocaleString()}</td>
+        <td style="text-align:right">${c.status==='completed'?(c.laxgold_minted||c.laxres_amount||0).toLocaleString():'—'}</td>
+        <td class="status-${c.status}">${c.status==='completed'?'✓ Completed':'⏳ Pending'}</td>
+        <td>${(c.submitted_at_utc||'?').slice(0,16)}</td>
+        <td class="hash">${shortHash(c.conversion_tx)}</td>
+      </tr>
+    `).join(''));
+  }
+
+  // Mines table
+  const mineList = Object.entries(mines);
+  if (mineList.length === 0) {
+    setHTML('minesBody', '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">No mines registered — run 02_register_mine.py</td></tr>');
+  } else {
+    setHTML('minesBody', mineList.map(([mid, m]) => `
+      <tr>
+        <td>${mid}</td>
+        <td>${m.mine_name||'—'}</td>
+        <td>${m.location||'—'}</td>
+        <td style="text-align:right">${(m.reserve_grams||0).toLocaleString()}</td>
+        <td class="hash">${shortHash(m.survey_hash)}</td>
+        <td>${(m.timestamp_utc||'?').slice(0,10)}</td>
+      </tr>
+    `).join(''));
+  }
+
+  // Verifiers table
+  const verList = Object.entries(verifiers);
+  if (verList.length === 0) {
+    setHTML('verifiersBody', '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--muted)">No verifiers registered — run 03_register_verifier.py</td></tr>');
+  } else {
+    setHTML('verifiersBody', verList.map(([vid, v]) => `
+      <tr>
+        <td>${vid}</td>
+        <td>${v.verifier_name||'—'}</td>
+        <td class="hash">${shortHash(v.verifier_pkh)}</td>
+        <td class="hash">${shortHash(v.credential_hash)}</td>
+        <td>${(v.timestamp_utc||'?').slice(0,10)}</td>
+      </tr>
+    `).join(''));
+  }
+
+  set('liveStatus', 'Live');
+}
+
+// Countdown timer
+let secs = 60;
+function tick() {
+  set('countdown', `refresh in ${secs}s`);
+  secs--;
+  if (secs < 0) { secs = 60; refresh(); }
+}
+setInterval(tick, 1000);
+refresh();
+</script>
+</body>
+</html>

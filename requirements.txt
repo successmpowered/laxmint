@@ -1,0 +1,4 @@
+pycardano==0.19.2
+cbor2
+requests
+python-dateutil
